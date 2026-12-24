@@ -4,11 +4,11 @@ Removes metadata from photos and videos on your own device: location, camera and
 
 ## Install on Android
 
-1. On your phone, download [`release/Plainframe-1.4.apk`](release/Plainframe-1.4.apk) (open it on GitHub and tap the download button).
+1. On your phone, download [`release/Plainframe-1.5.apk`](release/Plainframe-1.5.apk) (open it on GitHub and tap the download button).
 2. Open the file. Android asks you to allow installs from your browser or file manager the first time; allow it, then tap Install.
 3. Open Plainframe from your app drawer.
 
-Coming from 1.3 or earlier: uninstall it first. Version 1.4 is signed with a new key, and Android only updates an app signed with the same key. Release key fingerprint (SHA-256): `77:3c:b1:e2:3e:c6:f2:a2:d2:16:ba:43:81:2b:c8:a8:9f:31:88:c6:33:6b:00:4f:3f:0c:8b:1f:68:ba:4b:72`. You can also share photos to it from Gallery or Google Photos with Share, then Plainframe.
+Coming from 1.3 or earlier: uninstall it first. Since 1.4 it is signed with a new key, and Android only updates an app signed with the same key. Release key fingerprint (SHA-256): `77:3c:b1:e2:3e:c6:f2:a2:d2:16:ba:43:81:2b:c8:a8:9f:31:88:c6:33:6b:00:4f:3f:0c:8b:1f:68:ba:4b:72`. You can also share photos to it from Gallery or Google Photos with Share, then Plainframe.
 
 Cleaned photos are saved to `Pictures/Plainframe`, videos to `Movies/Plainframe`, and a ZIP to `Download`. Requires Android 10 or later.
 

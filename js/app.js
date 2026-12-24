@@ -3,6 +3,7 @@ import { cleanImage, canEncodeAvif, LOSSLESS, LOOKS_SAME } from './clean.js';
 import { makeZip } from './zip.js';
 import { removeSet, CATEGORIES, CATEGORY_NAMES, CATEGORY_GROUPS } from './keep.js';
 import { isVideo, inspectVideo, cleanVideo } from './video.js';
+import { Spring } from './spring.js';
 
 const $ = (s) => document.querySelector(s);
 // Present only inside the Android app.
@@ -198,7 +199,7 @@ function renderRow(it) {
       <span class="thumb-icon" aria-hidden="true"><svg><use href="#i-${it.video ? 'video' : 'image'}"/></svg></span>
       <span class="row-main"><span class="row-title"></span><span class="row-sub"></span></span>
       <span class="badge"></span><svg class="chev" aria-hidden="true"><use href="#i-chev"/></svg></button>`;
-    li.querySelector('button').addEventListener('click', () => openSheet(it));
+    li.querySelector('button').addEventListener('click', (e) => openSheet(it, e.currentTarget));
     list.append(li);
   }
   if (it.thumb && !li.querySelector('img.thumb')) {
@@ -265,7 +266,7 @@ async function cleanAll() {
     if (stopRequested || !items.includes(it)) continue;
     it.status = 'working';
     renderRow(it);
-    $('#run-label').textContent = `Stop · ${++n} of ${todo.length}`;
+    morphFab(() => { $('#run-label').textContent = `Stop · ${++n} of ${todo.length}`; });
     await new Promise(requestAnimationFrame);
     try {
       let out;
@@ -299,7 +300,27 @@ async function cleanAll() {
 }
 
 // One primary action at a time on the floating button: Add, then Clean, then Save. Stop while working.
-function updateActions() {
+// The floating button's width springs between its labels instead of jumping, and a new label mid-way
+// carries on from the current width.
+let fabSpring = null;
+function morphFab(change) {
+  const run = $('#run');
+  const from = run.getBoundingClientRect().width;
+  change();
+  if (run.hidden || !from) return;
+  run.style.width = '';
+  const to = run.getBoundingClientRect().width;
+  if (Math.abs(to - from) < 1) return;
+  const moving = fabSpring?.frame;
+  if (!fabSpring) fabSpring = new Spring(from, (w) => { run.style.width = `${w}px`; }, { duration: 0.45, bounce: 0.15 });
+  if (!moving) fabSpring.set(from);
+  else run.style.width = `${fabSpring.value}px`;
+  fabSpring.to(to).then(() => { if (!fabSpring.frame) run.style.width = ''; });
+}
+
+function updateActions() { morphFab(updateActionsNow); }
+
+function updateActionsNow() {
   const has = items.length > 0;
   $('#empty').hidden = has;
   $('#summary-card').hidden = !has;
@@ -425,20 +446,54 @@ function download(blob, name) {
 let sheetItem = null;
 let opener = null;
 
-function openSheet(it) {
+// The sheet moves on an interruptible spring (js/spring.js). On wide screens it grows out of the row
+// that was tapped and goes back into it (container transform). On phones it is a bottom sheet that
+// follows the finger and keeps the finger's speed when let go.
+let sheetSpring = null;
+let sheetPhone = false;
+
+function openSheet(it, from) {
   sheetItem = it;
-  opener = document.activeElement;
+  // Safari does not focus a tapped button, so the row is passed in rather than read from focus.
+  opener = from || document.activeElement;
   renderSheet();
   const d = $('#sheet');
   if (!d.open) d.showModal();
   document.documentElement.style.overflow = 'hidden';
   $('#sheet-body').scrollTop = 0;
   syncBack();
+  delete d.dataset.closing;
+  d.dataset.springing = '';
+  sheetPhone = matchMedia('(max-width: 734px)').matches;
+  sheetSpring?.stop();
+  sheetSpring = sheetPhone
+    ? new Spring(1, (p) => { d.style.translate = `0 ${(p * d.offsetHeight).toFixed(1)}px`; }, { duration: 0.5 })
+    : new Spring(0, (p) => grow(d, opener, p), { duration: 0.55, bounce: 0.12 });
+  sheetSpring.set(sheetPhone ? 1 : 0);
+  sheetSpring.to(sheetPhone ? 0 : 1);
 }
 
-function closeSheet() {
+function closeSheet(velocity) {
   const d = $('#sheet');
-  if (d.open) d.close();
+  if (!d.open || d.dataset.closing !== undefined) return;
+  d.dataset.closing = '';
+  if (!sheetSpring) { d.close(); return; }
+  // Going away is quicker than arriving, as on iOS.
+  sheetSpring.tune({ duration: 0.35 }).to(sheetPhone ? 1 : 0, typeof velocity === 'number' ? velocity : undefined).then(() => d.close());
+}
+
+/** Container transform: at 0 the sheet covers the tapped row exactly, at 1 it is the whole sheet. */
+function grow(el, from, p) {
+  const box = { left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight };
+  const r = from?.isConnected ? from.getBoundingClientRect() : null;
+  const start = r && r.width ? r : { left: box.left + box.width / 2 - 40, top: box.top + box.height / 2 - 30, width: 80, height: 60 };
+  const q = 1 - p;
+  const sx = 1 + (start.width / box.width - 1) * q;
+  const sy = 1 + (start.height / box.height - 1) * q;
+  el.style.transformOrigin = '0 0';
+  el.style.transform = `translate(${((start.left - box.left) * q).toFixed(1)}px, ${((start.top - box.top) * q).toFixed(1)}px) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+  // The contents fade in once there is room for them.
+  el.style.setProperty('--reveal', Math.min(1, Math.max(0, (p - 0.35) / 0.45)).toFixed(3));
 }
 
 function renderSheet() {
@@ -653,40 +708,55 @@ function removeWithUndo(list) {
 
 function setupSheet() {
   const d = $('#sheet');
-  $('#sheet-close').addEventListener('click', closeSheet);
+  $('#sheet-close').addEventListener('click', () => closeSheet());
   d.addEventListener('click', (e) => { if (e.target === d) closeSheet(); });
+  d.addEventListener('cancel', (e) => { e.preventDefault(); closeSheet(); });
   d.addEventListener('close', () => {
     while (sheetUrls.length) URL.revokeObjectURL(sheetUrls.pop());
     $('#sheet-body').textContent = '';
     document.documentElement.style.overflow = '';
     queueMicrotask(syncBack);
+    sheetSpring?.stop();
+    sheetSpring = null;
     d.style.translate = '';
+    d.style.transform = '';
+    d.style.removeProperty('--reveal');
+    delete d.dataset.closing;
+    delete d.dataset.springing;
     sheetItem = null;
     if (opener && opener.isConnected) opener.focus();
     else $('#main').focus();
   });
 
-  // Swipe down to dismiss on phones: 110px drag or a quick flick.
-  let startY = 0, startT = 0, dy = 0, dragging = false;
+  // Swipe down to dismiss on phones: 110px or a quick flick closes, anything less springs back from
+  // where the finger let go, carrying its speed.
+  let drag = null;
   const body = $('#sheet-body');
   d.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'touch' || matchMedia('(min-width: 735px)').matches) return;
+    if (e.pointerType !== 'touch' || !sheetPhone || !sheetSpring || d.dataset.closing !== undefined) return;
     if (body.contains(e.target) && body.scrollTop > 0) return;
-    dragging = true; startY = e.clientY; startT = performance.now(); dy = 0;
+    sheetSpring.stop();
+    drag = { y: e.clientY, start: sheetSpring.value, last: e.clientY, at: e.timeStamp, speed: 0, moved: false };
   });
   d.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    dy = Math.max(0, e.clientY - startY);
-    if (dy > 4) d.style.translate = `0 ${dy}px`;
+    if (!drag) return;
+    const h = d.offsetHeight;
+    drag.speed = (e.clientY - drag.last) / h / (Math.max(1, e.timeStamp - drag.at) / 1000);
+    drag.last = e.clientY;
+    drag.at = e.timeStamp;
+    if (Math.abs(e.clientY - drag.y) > 4) drag.moved = true;
+    if (drag.moved) sheetSpring.set(Math.max(0, drag.start + (e.clientY - drag.y) / h));
   });
   const end = () => {
-    if (!dragging) return;
-    dragging = false;
-    const speed = dy / (performance.now() - startT);
-    if (dy > 110 || (dy > 24 && speed > 0.6)) {
+    if (!drag) return;
+    const g = drag;
+    drag = null;
+    if (!g.moved) { sheetSpring.to(0); return; }
+    const h = d.offsetHeight;
+    if (sheetSpring.value * h > 110 || g.speed * h > 600) {
       haptic('tap');
-      closeSheet();
-    } else d.style.translate = '';
+      closeSheet(g.speed);
+    } else sheetSpring.to(0, g.speed);
   };
   d.addEventListener('pointerup', end);
   d.addEventListener('pointercancel', end);

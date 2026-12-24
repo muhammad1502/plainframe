@@ -1,5 +1,5 @@
 // Caches the app on install so it opens with no connection, and receives photos shared from other apps (Android).
-const VERSION = 'plainframe-v5';
+const VERSION = 'plainframe-v6';
 const SHELL = [
   './',
   'index.html',
@@ -14,6 +14,7 @@ const SHELL = [
   'js/render.js',
   'js/render-worker.js',
   'js/video.js',
+  'js/spring.js',
   'vendor/utif/UTIF.js',
   'vendor/utif/pako_inflate.min.js',
   'vendor/libheif/libheif.js',

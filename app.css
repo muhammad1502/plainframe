@@ -35,6 +35,14 @@
   --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --ease: cubic-bezier(.28, .11, .32, 1);
+  /* Apple's springs (SwiftUI Spring.smooth, .snappy, .bouncy: bounce 0, 0.15, 0.3) from scripts/springs.mjs.
+     Each curve is a whole spring from rest until it settles; the time token sets its pace. */
+  --smooth: linear(0 0%, 0.011 1.7%, 0.039 3.3%, 0.079 5%, 0.127 6.7%, 0.18 8.3%, 0.236 10%, 0.292 11.7%, 0.348 13.3%, 0.403 15%, 0.455 16.7%, 0.504 18.3%, 0.551 20%, 0.594 21.7%, 0.634 23.3%, 0.671 25%, 0.705 26.7%, 0.736 28.3%, 0.764 30%, 0.789 31.7%, 0.812 33.3%, 0.833 35%, 0.851 36.7%, 0.868 38.3%, 0.883 40%, 0.896 41.7%, 0.908 43.3%, 0.919 45%, 0.929 46.7%, 0.937 48.3%, 0.944 50%, 0.951 51.7%, 0.957 53.3%, 0.962 55%, 0.967 56.7%, 0.971 58.3%, 0.974 60%, 0.977 61.7%, 0.98 63.3%, 0.983 65%, 0.985 66.7%, 0.987 68.3%, 0.988 70%, 0.99 71.7%, 0.991 73.3%, 0.992 75%, 0.993 76.7%, 0.994 78.3%, 0.995 80%, 0.995 81.7%, 0.996 83.3%, 0.997 85%, 0.997 86.7%, 0.997 88.3%, 0.998 90%, 0.998 91.7%, 0.998 93.3%, 0.998 95%, 0.999 96.7%, 0.999 98.3%, 0.999 100%);
+  --snappy: linear(0 0%, 0.01 1.7%, 0.036 3.3%, 0.075 5%, 0.122 6.7%, 0.176 8.3%, 0.233 10%, 0.292 11.7%, 0.352 13.3%, 0.411 15%, 0.467 16.7%, 0.522 18.3%, 0.573 20%, 0.621 21.7%, 0.666 23.3%, 0.707 25%, 0.745 26.7%, 0.779 28.3%, 0.81 30%, 0.837 31.7%, 0.862 33.3%, 0.884 35%, 0.903 36.7%, 0.92 38.3%, 0.935 40%, 0.947 41.7%, 0.958 43.3%, 0.967 45%, 0.975 46.7%, 0.982 48.3%, 0.987 50%, 0.992 51.7%, 0.995 53.3%, 0.998 55%, 1.001 56.7%, 1.003 58.3%, 1.004 60%, 1.005 61.7%, 1.006 63.3%, 1.006 65%, 1.006 66.7%, 1.006 68.3%, 1.006 70%, 1.006 71.7%, 1.006 73.3%, 1.005 75%, 1.005 76.7%, 1.005 78.3%, 1.004 80%, 1.004 81.7%, 1.004 83.3%, 1.003 85%, 1.003 86.7%, 1.003 88.3%, 1.002 90%, 1.002 91.7%, 1.002 93.3%, 1.002 95%, 1.001 96.7%, 1.001 98.3%, 1.001 100%);
+  --bouncy: linear(0 0%, 0.014 1.7%, 0.05 3.3%, 0.103 5%, 0.169 6.7%, 0.242 8.3%, 0.319 10%, 0.397 11.7%, 0.475 13.3%, 0.55 15%, 0.62 16.7%, 0.685 18.3%, 0.745 20%, 0.798 21.7%, 0.846 23.3%, 0.887 25%, 0.922 26.7%, 0.952 28.3%, 0.977 30%, 0.997 31.7%, 1.013 33.3%, 1.025 35%, 1.034 36.7%, 1.04 38.3%, 1.044 40%, 1.046 41.7%, 1.046 43.3%, 1.045 45%, 1.043 46.7%, 1.04 48.3%, 1.037 50%, 1.034 51.7%, 1.03 53.3%, 1.026 55%, 1.023 56.7%, 1.02 58.3%, 1.016 60%, 1.014 61.7%, 1.011 63.3%, 1.009 65%, 1.006 66.7%, 1.005 68.3%, 1.003 70%, 1.002 71.7%, 1.001 73.3%, 1 75%, 0.999 76.7%, 0.999 78.3%, 0.998 80%, 0.998 81.7%, 0.998 83.3%, 0.998 85%, 0.998 86.7%, 0.998 88.3%, 0.998 90%, 0.998 91.7%, 0.998 93.3%, 0.999 95%, 0.999 96.7%, 0.999 98.3%, 0.999 100%);
+  --t-press: .42s;
+  --t-smooth: .73s;
+  --t-bouncy: .82s;
   --nav-height: 44px;
   --content-width: 680px;
   --gutter: 16px;
@@ -201,7 +209,7 @@ input[type='range'] { width: 100%; accent-color: var(--btn-bg); height: 32px; ma
 }
 .switch::after {
   content: ''; position: absolute; top: 2px; left: 2px; width: 28px; height: 28px; border-radius: 50%;
-  background: #fff; box-shadow: 0 2px 4px rgba(0, 0, 0, .25); transition: translate .25s var(--ease);
+  background: #fff; box-shadow: 0 2px 4px rgba(0, 0, 0, .25); transition: translate var(--t-smooth) var(--snappy);
 }
 .switch:checked { background: var(--btn-bg); }
 /* Settings are restored after first paint; without this the switches visibly flip on load. */
@@ -214,7 +222,7 @@ html:not(.is-ready) .switch, html:not(.is-ready) .switch::after, html:not(.is-re
 .photo-open {
   width: 100%; display: flex; align-items: center; gap: 12px; text-align: left;
   min-height: 64px; padding: 8px 8px 8px 8px; border: 0; border-radius: var(--radius-row);
-  background: transparent; cursor: pointer; transition: background-color .2s var(--ease), scale .15s var(--ease);
+  background: transparent; cursor: pointer; transition: background-color .2s var(--ease), scale var(--t-press) var(--snappy);
 }
 .thumb {
   width: 48px; height: 48px; flex: none; border-radius: 12px; object-fit: cover;
@@ -241,9 +249,9 @@ html:not(.is-ready) .switch, html:not(.is-ready) .switch::after, html:not(.is-re
   height: 44px; min-width: 188px; padding: 0 21px; border-radius: 980px;
   border: 1px solid var(--btn-bg); background: var(--btn-bg); color: var(--btn-text);
   font-size: 17px; font-weight: 500; text-decoration: none; cursor: pointer; white-space: nowrap;
-  transition: background-color .2s var(--ease), border-color .2s var(--ease), color .2s var(--ease), translate .2s var(--ease), scale .1s var(--ease);
+  transition: background-color .2s var(--ease), border-color .2s var(--ease), color .2s var(--ease), translate var(--t-press) var(--snappy), scale var(--t-press) var(--snappy);
 }
-.button svg { font-size: 17px; transition: scale .2s var(--ease); }
+.button svg { font-size: 17px; transition: scale var(--t-press) var(--bouncy); }
 .button:active { background: var(--btn-bg-active); border-color: var(--btn-bg-active); scale: .98; }
 .button:disabled { opacity: .5; cursor: default; translate: none; }
 .button-secondary { background: transparent; color: var(--btn-outline); border-color: var(--btn-outline); }
@@ -255,7 +263,10 @@ html:not(.is-ready) .switch, html:not(.is-ready) .switch::after, html:not(.is-re
   background: var(--panel); color: var(--text); overflow: hidden;
   box-shadow: 0 24px 64px var(--card-shadow);
 }
-.sheet[open] { display: flex; flex-direction: column; animation: sheet-in .35s var(--ease); }
+.sheet[open] { display: flex; flex-direction: column; animation: sheet-in var(--t-smooth) var(--smooth); }
+/* Moved by js/spring.js instead, so it can follow a finger and be turned around mid-way. */
+.sheet[data-springing] { animation: none !important; }
+.sheet[data-springing] > .sheet-body, .sheet[data-springing] > .sheet-close { opacity: var(--reveal, 1); }
 .sheet::backdrop { background: var(--overlay); }
 @keyframes sheet-in { from { opacity: 0; translate: 0 24px; scale: .98; } }
 .sheet-grab { display: none; }
@@ -311,7 +322,7 @@ html:not(.is-ready) .switch, html:not(.is-ready) .switch::after, html:not(.is-re
     border-radius: var(--radius-card) var(--radius-card) 0 0;
     padding-bottom: var(--safe-bottom);
   }
-  .sheet[open] { animation: sheet-up .4s var(--ease); }
+  .sheet[open] { animation: sheet-up var(--t-smooth) var(--smooth); }
   @keyframes sheet-up { from { translate: 0 100%; } }
   .sheet-grab {
     display: block; width: 36px; height: 5px; border-radius: 3px; background: var(--divider);
@@ -365,6 +376,8 @@ img { -webkit-user-drag: none; }
 .icon-button:active::after, .tab:active .tab-icon::after, .photo-open:active::after, .text-button:active::after, .fab:active::after, .button:active::after, .snackbar-action:active::after, .sub-row:active::after { opacity: .12; }
 
 .icon-button { width: 48px; height: 48px; font-size: 22px; }
+/* The state-layer rule above makes icon buttons position: relative; the sheet's close button must stay pinned in its corner. */
+.sheet .sheet-close { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; font-size: 18px; }
 
 .topbar {
   position: fixed; top: 0; left: 0; right: 0; z-index: 20;
@@ -379,7 +392,7 @@ img { -webkit-user-drag: none; }
 }
 .topbar-title {
   font-size: 20px; font-weight: 600; opacity: 0; translate: 0 6px;
-  transition: opacity .2s var(--ease), translate .2s var(--ease);
+  transition: opacity .2s var(--ease), translate var(--t-smooth) var(--smooth);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .topbar.is-scrolled .topbar-title { opacity: 1; translate: 0 0; }
@@ -416,8 +429,9 @@ main { padding-top: calc(var(--bar-h) + var(--safe-top)); }
   display: inline-flex; align-items: center; gap: 12px;
   height: var(--fab-h); padding: 0 20px 0 16px; border: 0; border-radius: 16px;
   background: var(--btn-bg); color: var(--btn-text); font-size: 16px; font-weight: 600; cursor: pointer;
+  white-space: nowrap; overflow: hidden;
   box-shadow: 0 4px 12px var(--card-shadow), 0 1px 3px var(--card-shadow);
-  transition: translate .25s var(--ease), opacity .2s var(--ease), background-color .2s var(--ease);
+  transition: translate var(--t-smooth) var(--smooth), opacity .2s var(--ease), background-color .2s var(--ease);
 }
 .fab svg { font-size: 24px; }
 .fab:disabled { opacity: .38; cursor: default; }
@@ -433,7 +447,8 @@ main { padding-top: calc(var(--bar-h) + var(--safe-top)); }
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   border: 0; background: none; color: var(--text-2); cursor: pointer; min-height: 48px;
 }
-.tab-icon { width: 56px; height: 30px; border-radius: 15px; display: grid; place-items: center; font-size: 22px; transition: background-color .2s var(--ease); }
+.tab-icon { width: 56px; height: 30px; border-radius: 15px; display: grid; place-items: center; font-size: 22px; transition: background-color .2s var(--ease), scale var(--t-press) var(--snappy); }
+.tab:active .tab-icon { scale: .88; }
 .tab-label { font-size: 12px; font-weight: 600; }
 .tab[aria-current='page'] { color: var(--text); }
 .tab[aria-current='page'] .tab-icon { background: var(--fill-quiet); color: var(--accent); }
@@ -448,7 +463,7 @@ main { padding-top: calc(var(--bar-h) + var(--safe-top)); }
   border-radius: 8px; background: var(--text); color: var(--bg); font-size: 14px;
   box-shadow: 0 4px 12px var(--card-shadow);
   opacity: 0; translate: 0 8px; pointer-events: none;
-  transition: opacity .2s var(--ease), translate .2s var(--ease);
+  transition: opacity .2s var(--ease), translate var(--t-smooth) var(--snappy);
 }
 .snackbar.is-on { opacity: 1; translate: 0 0; pointer-events: auto; }
 .snackbar #toast-text { flex: 1; }
