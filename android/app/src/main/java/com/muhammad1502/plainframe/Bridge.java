@@ -205,6 +205,17 @@ public class Bridge {
         app.setDark(dark);
     }
 
+    @JavascriptInterface
+    public void setBackEnabled(boolean enabled) {
+        app.setBackEnabled(enabled);
+    }
+
+    // kind: "tap", "confirm" or "reject". Uses the view's haptics, which need no permission.
+    @JavascriptInterface
+    public void haptic(String kind) {
+        app.haptic(kind);
+    }
+
     private String displayName(Uri u, int i) {
         try (Cursor c = app.getContentResolver().query(u, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
             if (c != null && c.moveToFirst() && !c.isNull(0)) return c.getString(0);

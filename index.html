@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Plainframe</title>
 <meta name="description" content="Remove location, camera details, AI prompts and Content Credentials from photos. Runs on your device and works offline.">
@@ -27,6 +27,9 @@
     <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></symbol>
     <symbol id="i-eraser" viewBox="0 0 24 24"><path d="m7 21-4.3-4.3a1 1 0 0 1 0-1.4l10-10a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L11 21"/><path d="M22 21H7M5 11l9 9"/></symbol>
     <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 15V3M7 10l5 5 5-5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
     <symbol id="i-video" viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8-6 4 6 4z"/></symbol>
     <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/></symbol>
     <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></symbol>
@@ -53,63 +56,42 @@
 
 <a class="skip-link" href="#main">Skip to content</a>
 
-<header class="globalnav">
-  <nav class="globalnav-inner" aria-label="Global">
-    <a class="brand" href="./" aria-label="Plainframe, home">
-      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9"/><circle cx="16" cy="16" r="7.5"/></svg>
-      <span>Plainframe</span>
-    </a>
-    <div class="nav-actions">
-      <button class="icon-button" id="install" type="button" hidden aria-label="Install app">
-        <svg aria-hidden="true"><use href="#i-install"/></svg>
-      </button>
-      <button class="icon-button" id="theme" type="button" aria-label="Switch to light mode">
-        <svg class="when-dark" aria-hidden="true"><use href="#i-sun"/></svg>
-        <svg class="when-light" aria-hidden="true"><use href="#i-moon"/></svg>
-      </button>
+<header class="topbar" id="topbar">
+  <div class="topbar-inner">
+    <p class="topbar-title" id="bar-title" aria-hidden="true">Files</p>
+    <div class="topbar-actions" data-screen="files">
+      <button class="icon-button" id="zip" type="button" hidden aria-label="Download ZIP"><svg aria-hidden="true"><use href="#i-zip"/></svg></button>
+      <button class="icon-button" id="clear" type="button" hidden aria-label="Clear all"><svg aria-hidden="true"><use href="#i-trash"/></svg></button>
+      <button class="icon-button" id="add" type="button" aria-label="Add files"><svg aria-hidden="true"><use href="#i-plus"/></svg></button>
     </div>
-  </nav>
+  </div>
 </header>
 
 <main id="main" tabindex="-1">
-  <section class="hero viewport-content" aria-labelledby="title">
-    <p class="eyebrow">Hi there</p>
-    <h1 id="title">Clean your photos</h1>
-    <p class="lede">Location, camera details, AI prompts and Content Credentials come off before you share. Nothing leaves your device.</p>
-  </section>
-
-  <section class="viewport-content" aria-labelledby="add-title">
-    <div class="drop-card" id="drop">
-      <svg class="drop-art" viewBox="0 0 220 160" aria-hidden="true">
-        <circle class="art-ring" cx="150" cy="70" r="38"/>
-        <path class="art-tri" d="M58 112 92 52l26 66z"/>
-        <rect class="art-sq" x="168" y="112" width="26" height="26" rx="7" transform="rotate(14 181 125)"/>
+  <section class="screen" id="screen-files" aria-labelledby="title-files">
+    <h1 class="large-title" id="title-files">Files</h1>
+    <div class="empty" id="empty">
+      <svg class="empty-art" viewBox="0 0 220 160" aria-hidden="true">
+        <circle class="art-ring" cx="132" cy="70" r="38"/>
+        <path class="art-tri" d="M40 120 74 60l26 66z"/>
+        <rect class="art-sq" x="150" y="112" width="26" height="26" rx="7" transform="rotate(14 163 125)"/>
       </svg>
-      <div class="drop-copy">
-        <h2 id="add-title">Add photos or videos</h2>
-        <p>JPG, PNG, HEIC, WebP, AVIF, GIF, TIFF, BMP, MP4 and MOV. As many as you like.</p>
-      </div>
-      <label class="button button-inverse" for="picker">
-        <svg aria-hidden="true"><use href="#i-plus"/></svg>
-        <span>Choose files</span>
-      </label>
-      <input id="picker" class="visually-hidden" type="file" multiple accept="image/*,video/mp4,video/quicktime,video/3gpp,.jpg,.jpeg,.png,.heic,.heif,.webp,.avif,.gif,.tif,.tiff,.bmp,.ico,.mp4,.m4v,.mov,.3gp">
-      <p class="drop-hint" aria-hidden="true">or drop them here</p>
+      <h2>No files yet</h2>
+      <p>Add photos or videos to see what they reveal, then clean them. Nothing leaves this device.</p>
+      <p class="empty-hint">JPG, PNG, HEIC, WebP, AVIF, GIF, TIFF, BMP, MP4 and MOV</p>
     </div>
-  </section>
-
-  <section class="viewport-content section" id="photos" aria-labelledby="photos-title" hidden>
-    <div class="section-head">
-      <h2 id="photos-title">Your files</h2>
-      <button class="text-button" id="clear" type="button">Clear all</button>
+    <div class="summary-card" id="summary-card" hidden>
+      <p class="summary-big" id="summary-count"></p>
+      <p class="summary-text" id="summary"></p>
     </div>
-    <p class="section-intro" id="summary"></p>
     <ul class="card list-card photo-list" id="list"></ul>
   </section>
 
-  <section class="viewport-content section" aria-labelledby="settings-title">
-    <h2 id="settings-title">Settings</h2>
-    <div class="card list-card settings">
+  <section class="screen" id="screen-settings" aria-labelledby="title-settings" hidden>
+    <h1 class="large-title" id="title-settings">Settings</h1>
+      <section class="group">
+        <h2 class="group-title">Metadata</h2>
+        <div class="card list-card settings">
       <div class="row">
         <span class="row-icon" aria-hidden="true"><svg><use href="#i-eraser"/></svg></span>
         <div class="row-main">
@@ -130,7 +112,11 @@
         <label class="row sub-row"><span class="row-main"><span class="row-title">Remove AI generation data</span></span><input class="switch" type="checkbox" role="switch" data-rm="ai"></label>
         <p class="sub-note">Content Credentials, hidden thumbnails and maker notes are always removed: they can hold location, and any edit breaks them anyway.</p>
       </div>
-
+        </div>
+      </section>
+      <section class="group">
+        <h2 class="group-title">Cleaning</h2>
+        <div class="card list-card settings">
       <div class="row">
         <span class="row-icon" aria-hidden="true"><svg><use href="#i-image"/></svg></span>
         <div class="row-main">
@@ -177,17 +163,34 @@
         <label class="row-main" for="keep-icc"><span class="row-title">Keep color profile</span><span class="row-sub">Stops colors shifting on wide-gamut photos</span></label>
         <input class="switch" id="keep-icc" type="checkbox" role="switch">
       </div>
-
+        </div>
+      </section>
+      <section class="group">
+        <h2 class="group-title">Files</h2>
+        <div class="card list-card settings">
       <div class="row">
         <span class="row-icon" aria-hidden="true"><svg><use href="#i-text"/></svg></span>
         <label class="row-main" for="rename"><span class="row-title">Random file names</span><span class="row-sub">Names like IMG_2041 or ComfyUI_00012 can give things away</span></label>
         <input class="switch" id="rename" type="checkbox" role="switch">
       </div>
-    </div>
+        </div>
+      </section>
+      <section class="group">
+        <h2 class="group-title" id="theme-label">Appearance</h2>
+        <div class="card list-card settings">
+          <div class="segmented segmented-3 segmented-solo" role="radiogroup" aria-labelledby="theme-label">
+            <label><input type="radio" name="theme" value="system"><span>System</span></label>
+            <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+            <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+          </div>
+        </div>
+      </section>
   </section>
 
-  <section class="viewport-content section" aria-labelledby="removes-title">
-    <h2 id="removes-title">What it removes</h2>
+  <section class="screen" id="screen-about" aria-labelledby="title-about" hidden>
+    <h1 class="large-title" id="title-about">About</h1>
+    <section class="group">
+      <h2 class="group-title">What it removes</h2>
     <ul class="card list-card info-list">
       <li class="row"><span class="row-icon" aria-hidden="true"><svg><use href="#i-pin"/></svg></span><div class="row-main"><span class="row-title">Location</span><span class="row-sub">GPS coordinates, altitude, direction, city and country</span></div></li>
       <li class="row"><span class="row-icon" aria-hidden="true"><svg><use href="#i-camera"/></svg></span><div class="row-main"><span class="row-title">Camera and device</span><span class="row-sub">Make, model, lens, serial numbers, software and dates</span></div></li>
@@ -197,30 +200,37 @@
       <li class="row"><span class="row-icon" aria-hidden="true"><svg><use href="#i-video"/></svg></span><div class="row-main"><span class="row-title">Videos</span><span class="row-sub">Location, device, dates and titles in MP4 and MOV, without re-encoding</span></div></li>
       <li class="row"><span class="row-icon" aria-hidden="true"><svg><use href="#i-layers"/></svg></span><div class="row-main"><span class="row-title">Hidden images</span><span class="row-sub">Thumbnails, motion photo clips and data tucked after the image</span></div></li>
     </ul>
-    <div class="card note-card">
-      <h3>What it can't remove</h3>
-      <p>Watermarks hidden in the pixels themselves, such as Google SynthID, survive any metadata cleaner. So does anything visible in the picture. AI detectors that judge the pixels may still flag an image.</p>
-    </div>
+    </section>
+    <section class="group">
+      <h2 class="group-title">What it can't remove</h2>
+      <div class="card note-card">
+        <p>Watermarks hidden in the pixels themselves, such as Google SynthID, survive any metadata cleaner. So does anything visible in the picture. AI detectors that judge the pixels may still flag an image.</p>
+      </div>
+    </section>
+    <section class="group">
+      <h2 class="group-title">Privacy</h2>
+      <ul class="card list-card info-list">
+        <li class="row"><span class="row-icon" aria-hidden="true"><svg><use href="#i-wifi-off"/></svg></span><div class="row-main"><span class="row-title">Works on this device</span><span class="row-sub" id="offline-status">Photos are never uploaded.</span></div></li>
+        <li class="row" id="ios-tip" hidden><span class="row-icon" aria-hidden="true"><svg><use href="#i-install"/></svg></span><div class="row-main"><span class="row-title">Install on iPhone</span><span class="row-sub">Tap Share, then Add to Home Screen.</span></div></li>
+        <li class="row" id="install-row" hidden><span class="row-icon" aria-hidden="true"><svg><use href="#i-install"/></svg></span><div class="row-main"><span class="row-title">Install app</span><span class="row-sub">Opens from your home screen and works offline</span></div><button class="text-button" id="install" type="button">Install</button></li>
+        <li class="row"><span class="row-icon" aria-hidden="true"><svg><use href="#i-text"/></svg></span><div class="row-main"><span class="row-title">Version</span><span class="row-sub">1.4</span></div></li>
+      </ul>
+    </section>
   </section>
 </main>
 
-<footer class="footer viewport-content">
-  <p><svg aria-hidden="true"><use href="#i-wifi-off"/></svg><span id="offline-status">Runs on this device. Photos are never uploaded.</span></p>
-  <p class="install-tip" id="ios-tip" hidden>To install on iPhone: tap Share, then Add to Home Screen.</p>
-</footer>
+<button class="fab" id="run" type="button">
+  <svg aria-hidden="true"><use href="#i-plus"/></svg>
+  <span id="run-label">Add files</span>
+</button>
 
-<div class="action-bar" id="actions" hidden>
-  <div class="action-inner">
-    <button class="button" id="run" type="button">
-      <svg aria-hidden="true"><use href="#i-eraser"/></svg>
-      <span id="run-label">Clean photos</span>
-    </button>
-    <button class="button button-secondary" id="zip" type="button" hidden>
-      <svg aria-hidden="true"><use href="#i-zip"/></svg>
-      <span>Download ZIP</span>
-    </button>
-  </div>
-</div>
+<nav class="tabbar" aria-label="Sections">
+  <button class="tab" type="button" data-tab="files" aria-current="page"><span class="tab-icon"><svg aria-hidden="true"><use href="#i-image"/></svg></span><span class="tab-label">Files</span></button>
+  <button class="tab" type="button" data-tab="settings"><span class="tab-icon"><svg aria-hidden="true"><use href="#i-sliders"/></svg></span><span class="tab-label">Settings</span></button>
+  <button class="tab" type="button" data-tab="about"><span class="tab-icon"><svg aria-hidden="true"><use href="#i-info"/></svg></span><span class="tab-label">About</span></button>
+</nav>
+
+<input id="picker" class="visually-hidden" type="file" aria-label="Add files" tabindex="-1" multiple accept="image/*,video/mp4,video/quicktime,video/3gpp,.jpg,.jpeg,.png,.heic,.heif,.webp,.avif,.gif,.tif,.tiff,.bmp,.ico,.mp4,.m4v,.mov,.3gp">
 
 <dialog class="sheet" id="sheet" aria-labelledby="sheet-title">
   <div class="sheet-grab" aria-hidden="true"></div>
@@ -231,6 +241,6 @@
 </dialog>
 
 <div class="drop-veil" id="veil" aria-hidden="true"><p>Drop to add</p></div>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="snackbar" id="toast" role="status" aria-live="polite"><span id="toast-text"></span><button class="snackbar-action" id="toast-action" type="button" hidden></button></div>
 </body>
 </html>

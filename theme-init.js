@@ -1,7 +1,7 @@
 // Runs before first paint so the page never flashes the wrong theme.
 (function () {
   var mode = null;
-  try { mode = localStorage.getItem('theme-mode'); } catch (e) {}
+  try { mode = localStorage.getItem('plainframe-theme') || localStorage.getItem('theme-mode'); } catch (e) {}
   if (mode !== 'light' && mode !== 'dark') {
     mode = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   }

@@ -101,7 +101,6 @@ async function addFiles(fileList) {
   if (!files.length) { toast('Those files are not photos or videos'); return; }
   const added = files.map((file) => ({ id: nextId++, file, video: isVideo(file), status: 'reading', info: null, out: null, thumb: null }));
   items.push(...added);
-  $('#photos').hidden = false;
   renderList();
   updateActions();
   // One file at a time, and nothing kept but the report and a small thumbnail, so a big batch
@@ -247,21 +246,26 @@ function renderSummary() {
     if (gps) bits.push(`${gps} with location`);
     if (ai) bits.push(`${ai} with AI or C2PA data`);
   }
+  $('#summary-count').textContent = bits.shift();
   $('#summary').textContent = bits.join(' · ');
 }
 
 // ---- Cleaning -------------------------------------------------------------
 
+let stopRequested = false;
+
 async function cleanAll() {
   if (busy) return;
   busy = true;
+  stopRequested = false;
   updateActions();
   const todo = items.filter((i) => i.status === 'ready' && !i.out);
   let n = 0;
   for (const it of todo) {
+    if (stopRequested || !items.includes(it)) continue;
     it.status = 'working';
     renderRow(it);
-    $('#run-label').textContent = `Cleaning ${++n} of ${todo.length}`;
+    $('#run-label').textContent = `Stop · ${++n} of ${todo.length}`;
     await new Promise(requestAnimationFrame);
     try {
       let out;
@@ -290,35 +294,31 @@ async function cleanAll() {
   renderSummary();
   updateActions();
   const ok = items.filter((i) => i.out).length;
-  toast(`${ok} ${plural(ok, 'file')} cleaned`);
+  haptic('confirm');
+  toast(stopRequested ? `Stopped. ${ok} ${plural(ok, 'file')} cleaned` : `${ok} ${plural(ok, 'file')} cleaned`);
 }
 
+// One primary action at a time on the floating button: Add, then Clean, then Save. Stop while working.
 function updateActions() {
   const has = items.length > 0;
-  $('#actions').hidden = !has;
-  document.body.classList.toggle('has-actions', has);
-  if (!has) return;
+  $('#empty').hidden = has;
+  $('#summary-card').hidden = !has;
+  $('#clear').hidden = !has || busy;
+  $('#add').hidden = !has; // the floating button is Add while the list is empty
   const pending = items.filter((i) => i.status === 'ready' && !i.out).length;
   const done = items.filter((i) => i.out);
   const run = $('#run');
-  const zip = $('#zip');
-  run.disabled = busy || items.some((i) => i.status === 'reading');
-  if (busy) return;
-  if (pending) {
-    run.dataset.action = 'clean';
-    run.querySelector('use').setAttribute('href', '#i-eraser');
-    $('#run-label').textContent = `Clean ${pending} ${plural(pending, 'file')}`;
-    zip.hidden = true;
-  } else if (done.length) {
-    run.dataset.action = 'save';
-    run.querySelector('use').setAttribute('href', '#i-save');
-    $('#run-label').textContent = done.length === 1 ? 'Save file' : `Save ${done.length} files`;
-    zip.hidden = done.length < 2;
-  } else {
-    run.disabled = true;
-    $('#run-label').textContent = 'Clean files';
-    zip.hidden = true;
-  }
+  const set = (action, icon, label) => {
+    run.dataset.action = action;
+    run.querySelector('use').setAttribute('href', `#i-${icon}`);
+    if (!busy) $('#run-label').textContent = label;
+  };
+  $('#zip').hidden = busy || pending > 0 || done.length < 2;
+  run.disabled = !busy && items.some((i) => i.status === 'reading');
+  if (busy) set('stop', 'stop', '');
+  else if (pending) set('clean', 'eraser', `Clean ${pending} ${plural(pending, 'file')}`);
+  else if (done.length) set('save', 'save', done.length === 1 ? 'Save file' : `Save ${done.length} files`);
+  else set('add', 'plus', 'Add files');
 }
 
 // ---- Saving ---------------------------------------------------------------
@@ -433,6 +433,7 @@ function openSheet(it) {
   if (!d.open) d.showModal();
   document.documentElement.style.overflow = 'hidden';
   $('#sheet-body').scrollTop = 0;
+  syncBack();
 }
 
 function closeSheet() {
@@ -501,7 +502,7 @@ function renderSheet() {
     }
   }
   const remove = button('Remove', 'trash', 'button-secondary');
-  remove.addEventListener('click', () => { removeItem(it); closeSheet(); });
+  remove.addEventListener('click', () => { closeSheet(); removeWithUndo([it]); });
   actions.append(remove);
   body.append(actions);
 }
@@ -629,10 +630,25 @@ const sheetUrls = [];
 function removeItem(it) {
   const i = items.indexOf(it);
   if (i >= 0) items.splice(i, 1);
-  if (it.thumb) URL.revokeObjectURL(it.thumb);
-  if (!items.length) $('#photos').hidden = true;
   renderList();
   updateActions();
+  return i;
+}
+
+// Remove with Undo, as native apps do: the item comes back exactly where it was.
+function removeWithUndo(list) {
+  const removed = list.map((it) => ({ it, at: items.indexOf(it) })).filter((r) => r.at >= 0);
+  for (const r of removed) removeItem(r.it);
+  haptic('reject');
+  toast(removed.length === 1 ? 'File removed' : `${removed.length} files removed`, {
+    action: 'Undo',
+    onAction: () => {
+      for (const r of removed.sort((x, y) => x.at - y.at)) items.splice(Math.min(r.at, items.length), 0, r.it);
+      renderList();
+      updateActions();
+    },
+    onExpire: () => { for (const r of removed) if (!items.includes(r.it) && r.it.thumb) URL.revokeObjectURL(r.it.thumb); },
+  });
 }
 
 function setupSheet() {
@@ -643,6 +659,7 @@ function setupSheet() {
     while (sheetUrls.length) URL.revokeObjectURL(sheetUrls.pop());
     $('#sheet-body').textContent = '';
     document.documentElement.style.overflow = '';
+    queueMicrotask(syncBack);
     d.style.translate = '';
     sheetItem = null;
     if (opener && opener.isConnected) opener.focus();
@@ -667,7 +684,7 @@ function setupSheet() {
     dragging = false;
     const speed = dy / (performance.now() - startT);
     if (dy > 110 || (dy > 24 && speed > 0.6)) {
-      if (navigator.vibrate) navigator.vibrate(8);
+      haptic('tap');
       closeSheet();
     } else d.style.translate = '';
   };
@@ -679,18 +696,17 @@ function setupSheet() {
 
 function setupDrop() {
   const veil = $('#veil');
-  const card = $('#drop');
   let depth = 0;
   const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
-  addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth++; veil.classList.add('is-on'); card.classList.add('is-over'); });
+  addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth++; veil.classList.add('is-on'); });
   addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
-  addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; veil.classList.remove('is-on'); card.classList.remove('is-over'); } });
+  addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; veil.classList.remove('is-on'); } });
   addEventListener('drop', (e) => {
     if (!hasFiles(e)) return;
     e.preventDefault();
     depth = 0;
     veil.classList.remove('is-on');
-    card.classList.remove('is-over');
+   
     addFiles(e.dataTransfer.files);
   });
   addEventListener('paste', (e) => {
@@ -701,62 +717,125 @@ function setupDrop() {
 
 // ---- Theme ----------------------------------------------------------------
 
+// System, Light or Dark, like the Appearance setting of a native app. System follows the OS live.
+const THEME_KEY = 'plainframe-theme';
+
 function setupTheme() {
-  const btn = $('#theme');
+  let choice = 'system';
+  try { choice = localStorage.getItem(THEME_KEY) || 'system'; } catch {}
+  const system = matchMedia('(prefers-color-scheme: light)');
+  const resolved = () => (choice === 'system' ? (system.matches ? 'light' : 'dark') : choice);
   const sync = () => {
     const dark = document.documentElement.dataset.theme === 'dark';
-    btn.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
     document.querySelector('meta[name=theme-color]').content = dark ? '#190207' : '#fff6f8';
     if (native) native.setDark(dark);
   };
-  const apply = (mode) => {
+  const apply = () => {
+    const mode = resolved();
+    if (document.documentElement.dataset.theme === mode) return sync();
     const go = () => { document.documentElement.dataset.theme = mode; sync(); };
-    if (document.startViewTransition) document.startViewTransition(go);
+    if (document.startViewTransition && document.documentElement.classList.contains('is-ready')) document.startViewTransition(go);
     else go();
   };
-  btn.addEventListener('click', () => {
-    const mode = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-    try { localStorage.setItem('theme-mode', mode); } catch {}
-    apply(mode);
+  for (const r of document.querySelectorAll('input[name=theme]')) {
+    r.checked = r.value === choice;
+    r.addEventListener('change', () => {
+      choice = r.value;
+      try { localStorage.setItem(THEME_KEY, choice); } catch {}
+      apply();
+    });
+  }
+  system.addEventListener('change', () => { if (choice === 'system') apply(); });
+  apply();
+}
+
+// ---- Navigation -----------------------------------------------------------
+
+const TITLES = { files: 'Files', settings: 'Settings', about: 'About' };
+let tab = 'files';
+const scrollByTab = {};
+
+function showTab(name) {
+  if (name === tab) { scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  scrollByTab[tab] = scrollY;
+  tab = name;
+  for (const t of document.querySelectorAll('.tab')) {
+    if (t.dataset.tab === name) t.setAttribute('aria-current', 'page');
+    else t.removeAttribute('aria-current');
+  }
+  for (const sc of document.querySelectorAll('.screen')) sc.hidden = sc.id !== `screen-${name}`;
+  $('#bar-title').textContent = TITLES[name];
+  document.querySelector('.topbar-actions').hidden = name !== 'files';
+  $('#run').hidden = name !== 'files';
+  scrollTo(0, scrollByTab[name] || 0);
+  observeTitle();
+  syncBack();
+  haptic('tap');
+}
+
+// The small bar title appears once the screen's large title has scrolled under the bar.
+let titleObserver;
+function observeTitle() {
+  titleObserver?.disconnect();
+  const h = $(`#title-${tab}`);
+  titleObserver = new IntersectionObserver(([e]) => $('#topbar').classList.toggle('is-scrolled', !e.isIntersecting), {
+    rootMargin: `-${$('#topbar').offsetHeight}px 0px 0px 0px`,
   });
-  matchMedia('(prefers-color-scheme: light)').addEventListener('change', (e) => {
-    let stored = null;
-    try { stored = localStorage.getItem('theme-mode'); } catch {}
-    if (!stored) apply(e.matches ? 'light' : 'dark');
-  });
-  sync();
+  titleObserver.observe(h);
+}
+
+function setupTabs() {
+  for (const t of document.querySelectorAll('.tab')) t.addEventListener('click', () => showTab(t.dataset.tab));
+  observeTitle();
+}
+
+// Back closes the sheet, then returns to Files; otherwise the system handles it (and can
+// play its back-to-home animation), so the Android app only intercepts back when needed.
+function backTarget() {
+  return $('#sheet').open || tab !== 'files';
+}
+function syncBack() {
+  if (native && native.setBackEnabled) native.setBackEnabled(backTarget());
+}
+function goBack() {
+  if ($('#sheet').open) { closeSheet(); return true; }
+  if (tab !== 'files') { showTab('files'); return true; }
+  return false;
+}
+
+// Haptics: through the Android app (no permission needed there), or the Vibration API elsewhere.
+function haptic(kind) {
+  if (native && native.haptic) { native.haptic(kind); return; }
+  if (navigator.vibrate && matchMedia('(pointer: coarse)').matches) navigator.vibrate(kind === 'reject' ? [6, 40, 6] : kind === 'confirm' ? 12 : 6);
 }
 
 // ---- Offline, install and share target ------------------------------------
 
 function setupApp() {
   if (native) {
-    $('#offline-status').textContent = 'Runs on this phone with no internet permission. Nothing is ever uploaded.';
-    window.plainframeBack = () => {
-      if ($('#sheet').open) { closeSheet(); return true; }
-      return false;
-    };
+    $('#offline-status').textContent = 'No internet permission. Nothing is ever uploaded.';
+    window.plainframeBack = goBack;
     window.plainframeReceiveShared = receiveNativeShared;
     receiveNativeShared();
     return;
   }
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => {
-      $('#offline-status').textContent = 'Runs on this device and works offline. Nothing is ever uploaded.';
+      $('#offline-status').textContent = 'Works offline. Nothing is ever uploaded.';
     }).catch(() => {});
   }
   let deferred = null;
   addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferred = e;
-    $('#install').hidden = false;
+    $('#install-row').hidden = false;
   });
   $('#install').addEventListener('click', async () => {
     if (!deferred) return;
     deferred.prompt();
     await deferred.userChoice.catch(() => {});
     deferred = null;
-    $('#install').hidden = true;
+    $('#install-row').hidden = true;
   });
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -797,16 +876,31 @@ async function receiveShared() {
 
 // ---- Feedback -------------------------------------------------------------
 
+// Snackbar: short message, optional single action. Longer text stays up longer.
 let toastTimer;
-function toast(msg) {
+let toastExpire = null;
+function toast(msg, opts = {}) {
   const t = $('#toast');
-  t.textContent = msg;
-  t.classList.add('is-on');
+  const btn = $('#toast-action');
+  if (toastExpire) { const f = toastExpire; toastExpire = null; f(); }
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('is-on'), 2200);
+  $('#toast-text').textContent = msg;
+  btn.hidden = !opts.action;
+  btn.textContent = opts.action || '';
+  btn.onclick = () => {
+    toastExpire = null;
+    t.classList.remove('is-on');
+    opts.onAction?.();
+  };
+  toastExpire = opts.onExpire || null;
+  t.classList.add('is-on');
+  const ms = (opts.action ? 5000 : 2000) + msg.length * 40;
+  toastTimer = setTimeout(() => {
+    t.classList.remove('is-on');
+    if (toastExpire) { const f = toastExpire; toastExpire = null; f(); }
+  }, ms);
 }
 function announce(msg) {
-  // The toast region is the live region, so a quiet announce only needs a toast when nothing else spoke.
   if (!$('#toast').classList.contains('is-on')) toast(msg);
 }
 
@@ -817,23 +911,22 @@ requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement
 setupSheet();
 setupDrop();
 setupTheme();
+setupTabs();
 setupApp();
 receiveShared();
+updateActions();
 
 $('#picker').addEventListener('change', (e) => {
   addFiles(e.target.files);
   e.target.value = '';
 });
+$('#add').addEventListener('click', () => $('#picker').click());
 $('#run').addEventListener('click', () => {
-  if ($('#run').dataset.action === 'save') saveFiles(items.filter((i) => i.out));
+  const action = $('#run').dataset.action;
+  if (action === 'save') saveFiles(items.filter((i) => i.out));
+  else if (action === 'stop') { stopRequested = true; $('#run-label').textContent = 'Stopping'; }
+  else if (action === 'add') $('#picker').click();
   else cleanAll();
 });
 $('#zip').addEventListener('click', saveZip);
-$('#clear').addEventListener('click', () => {
-  for (const it of items) if (it.thumb) URL.revokeObjectURL(it.thumb);
-  items.length = 0;
-  $('#photos').hidden = true;
-  renderList();
-  updateActions();
-  toast('Cleared');
-});
+$('#clear').addEventListener('click', () => removeWithUndo([...items]));

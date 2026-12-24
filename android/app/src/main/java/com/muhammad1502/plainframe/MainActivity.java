@@ -1,16 +1,14 @@
 package com.muhammad1502.plainframe;
 
 import android.annotation.SuppressLint;
-import android.app.Activity;
 import android.content.ClipData;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
-import android.view.WindowInsets;
-import android.view.WindowInsetsController;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -19,16 +17,22 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
-import android.window.OnBackInvokedDispatcher;
 
+import androidx.activity.ComponentActivity;
+import androidx.activity.OnBackPressedCallback;
 import androidx.core.content.IntentCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.webkit.WebViewAssetLoader;
 
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 
-public class MainActivity extends Activity {
+public class MainActivity extends ComponentActivity {
     // Served from the APK's assets on a private https origin, so the page gets a secure context
     // (crypto, wasm, DecompressionStream) without any network access.
     static final String HOST = "appassets.androidplatform.net";
@@ -37,6 +41,13 @@ public class MainActivity extends Activity {
 
     WebView web;
     FrameLayout root;
+    // Disabled by default so the system handles back (and its predictive animation) when nothing is open.
+    private final OnBackPressedCallback back = new OnBackPressedCallback(false) {
+        @Override
+        public void handleOnBackPressed() {
+            handleBack();
+        }
+    };
     final List<Uri> shared = new ArrayList<>();
     private ValueCallback<Uri[]> pending;
 
@@ -45,10 +56,10 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#190207"));
+        web.setBackgroundColor(getColor(R.color.bg));
         // WebView ignores its own padding, so the insets go on a plain container around it.
         root = new FrameLayout(this);
-        root.setBackgroundColor(Color.parseColor("#190207"));
+        root.setBackgroundColor(getColor(R.color.bg));
         root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
         applyInsets();
@@ -104,19 +115,34 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(this), "PlainframeAndroid");
         takeShared(getIntent());
         web.loadUrl(START);
-
-        if (Build.VERSION.SDK_INT >= 33) {
-            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
-                    OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
-        }
+        getOnBackPressedDispatcher().addCallback(this, back);
     }
 
+    // AndroidX compat calls work back to minSdk 29; the platform versions need API 30.
     private void applyInsets() {
-        getWindow().setDecorFitsSystemWindows(false);
-        root.setOnApplyWindowInsetsListener((v, insets) -> {
-            android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime());
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-            return WindowInsets.CONSUMED;
+            return WindowInsetsCompat.CONSUMED;
+        });
+    }
+
+    // Back is only intercepted while the page has something to close (a sheet, or a tab other
+    // than Files). The rest of the time the system handles it, including predictive back.
+    void setBackEnabled(boolean enabled) {
+        runOnUiThread(() -> back.setEnabled(enabled));
+    }
+
+    void haptic(String kind) {
+        runOnUiThread(() -> {
+            int c = HapticFeedbackConstants.VIRTUAL_KEY;
+            if (Build.VERSION.SDK_INT >= 30) {
+                if ("confirm".equals(kind)) c = HapticFeedbackConstants.CONFIRM;
+                else if ("reject".equals(kind)) c = HapticFeedbackConstants.REJECT;
+                else c = HapticFeedbackConstants.CLOCK_TICK;
+            }
+            web.performHapticFeedback(c);
         });
     }
 
@@ -126,25 +152,18 @@ public class MainActivity extends Activity {
             getWindow().getDecorView().setBackgroundColor(bg);
             root.setBackgroundColor(bg);
             web.setBackgroundColor(bg);
-            WindowInsetsController c = getWindow().getInsetsController();
-            if (c != null) {
-                int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-                c.setSystemBarsAppearance(dark ? 0 : light, light);
-            }
+            WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+            c.setAppearanceLightStatusBars(!dark);
+            c.setAppearanceLightNavigationBars(!dark);
         });
     }
 
     private void handleBack() {
         web.evaluateJavascript("window.plainframeBack ? window.plainframeBack() : false", (r) -> {
-            if (!"true".equals(r)) finish();
+            if (!"true".equals(r)) moveTaskToBack(true);
         });
     }
 
-    @SuppressWarnings("deprecation")
-    @Override
-    public void onBackPressed() {
-        handleBack();
-    }
 
     @Override
     protected void onNewIntent(Intent intent) {
